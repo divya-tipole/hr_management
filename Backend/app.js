@@ -48,6 +48,19 @@ export function createApp(db) {
   app.use('/api/dashboard', dashboardRoutes(db));
   app.use('/api/employees', employeeRoutes(db));
   app.use('/api/attendance', attendanceRoutes(db));
+  app.post('/api/leaves', (req, res, next) => {
+  res.on('finish', () => {
+    if (res.statusCode >= 300) return; // leave save nahi hui
+    fetch('http://localhost:5678/webhook/leave-applied', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req.body),
+    })
+      .then((r) => console.log('n8n webhook status:', r.status))
+      .catch((e) => console.error('n8n webhook failed:', e.message));
+  });
+  next();
+});
   app.use('/api/leaves', leaveRoutes(db));
   app.use('/api/payroll', payrollRoutes(db));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint not found.' }));
