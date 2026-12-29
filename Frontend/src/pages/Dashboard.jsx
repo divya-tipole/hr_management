@@ -22,7 +22,7 @@ export default function Dashboard() {
   const header = (
     <PageHeader
       eyebrow={formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-      title={`${greeting()}!`}
+      title={`Technophiles Den`}
       description="Here is what is happening across your team today."
     >
       <a className="button primary" href="#attendance"><Icon name="clock" />Mark attendance</a>
