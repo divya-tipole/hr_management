@@ -1,0 +1,399 @@
+{
+  "name": "Smart HR · Email notifications",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "smart-hr-events",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "id": "8af4a722-8a9e-4151-8349-2db09af4941f",
+      "name": "Smart HR events",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4ff48d04-29b0-4e32-bedd-d7dd04893615",
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "leave.requested",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "leave.requested"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5727dfc1-3c0a-4793-8a6e-97d6685cadbd",
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "leave.approved",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "leave.approved"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9ae1d008-215e-4364-b638-8d417eb6f875",
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "leave.rejected",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "leave.rejected"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "258aee9e-e986-491f-a7fd-2570241273ce",
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "payroll.generated",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "payroll.generated"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b6ed311e-2854-4f8a-8c08-784a7c20e5d4",
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "payroll.paid",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "payroll.paid"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "af8f1d63-f114-41f3-97eb-b10d91387722",
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "attendance.absent_marked",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "attendance.absent_marked"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ddb14dd0-c9fe-4d5f-999a-483a81307fa5",
+                    "leftValue": "={{ $json.body.event }}",
+                    "rightValue": "attendance.biometric_imported",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "attendance.biometric_imported"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "38860880-9c80-49eb-95de-aa831b901ac1",
+      "name": "Route by event",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "Smart HR <hr@example.com>",
+        "toEmail": "hr@example.com",
+        "subject": "=Leave request: {{ $json.body.data.first_name }} {{ $json.body.data.last_name }} · {{ $json.body.data.leave_type }}",
+        "emailFormat": "html",
+        "html": "=<p><b>{{ $json.body.data.first_name }} {{ $json.body.data.last_name }} ({{ $json.body.data.employee_code }})</b> from {{ $json.body.data.department }} requested <b>{{ $json.body.data.leave_type }}</b>.</p>\n<p>{{ $json.body.data.start_date }} to {{ $json.body.data.end_date }} · {{ $json.body.data.days }} day(s) · paid {{ $json.body.data.paid_days }}, without pay {{ $json.body.data.lwp_days }}</p>\n<p>Reason: {{ $json.body.data.reason || '-' }}</p>\n<p>Approve or reject it in Smart HR → Leave.</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "7fe64fcc-af7a-4a22-b415-bb4a9dd3b158",
+      "name": "Leave request to HR",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        800,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "Smart HR <hr@example.com>",
+        "toEmail": "={{ $json.body.data.email }}",
+        "subject": "=Your {{ $json.body.data.leave_type }} leave is {{ $json.body.data.status.toLowerCase() }}",
+        "emailFormat": "html",
+        "html": "=<p>Hi {{ $json.body.data.first_name }},</p>\n<p>Your <b>{{ $json.body.data.leave_type }}</b> leave from {{ $json.body.data.start_date }} to {{ $json.body.data.end_date }} ({{ $json.body.data.days }} day(s)) is <b>{{ $json.body.data.status }}</b>.</p>\n{{ $json.body.data.status === 'Approved' && $json.body.data.lwp_days > 0 ? '<p>' + $json.body.data.lwp_days + ' day(s) exceed your balance and are leave without pay.</p>' : '' }}\n{{ $json.body.data.decision_comment ? '<p>Comment: ' + $json.body.data.decision_comment + '</p>' : '' }}\n<p>— HR</p>",
+        "options": {
+          "appendAttribution": false,
+          "ccEmail": "hr@example.com"
+        }
+      },
+      "id": "9cd98108-53d6-48f1-a54b-03a47f8c8949",
+      "name": "Leave decision to employee",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        800,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "Smart HR <hr@example.com>",
+        "toEmail": "hr@example.com",
+        "subject": "=Payroll drafts ready for {{ $json.body.data.month }}",
+        "emailFormat": "html",
+        "html": "=<p>Payroll for <b>{{ $json.body.data.month }}</b> was calculated from attendance.</p>\n<p>Drafts created or refreshed: {{ $json.body.data.generated }}<br>Already paid (unchanged): {{ $json.body.data.skipped_paid }}</p>\n<p>Review deductions in Smart HR → Payroll, then mark salaries paid.</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d30eded7-8fa0-4f1e-8e05-375fe441a3cc",
+      "name": "Payroll drafts to HR",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        800,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "Smart HR <hr@example.com>",
+        "toEmail": "={{ $json.body.data.email }}",
+        "subject": "=Salary slip for {{ $json.body.data.pay_month }}",
+        "emailFormat": "html",
+        "html": "=<p>Hi {{ $json.body.data.first_name }},</p>\n<p>Your salary for <b>{{ $json.body.data.pay_month }}</b> was paid on {{ $json.body.data.paid_on }}.</p>\n<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\">\n<tr><td>Basic</td><td align=\"right\">₹{{ $json.body.data.basic_salary }}</td></tr>\n<tr><td>HRA</td><td align=\"right\">₹{{ $json.body.data.hra }}</td></tr>\n<tr><td>Other allowances</td><td align=\"right\">₹{{ $json.body.data.other_allowances }}</td></tr>\n<tr><td><b>Gross</b></td><td align=\"right\"><b>₹{{ $json.body.data.gross_salary }}</b></td></tr>\n<tr><td>Attendance deduction ({{ $json.body.data.summary.deduction_days }} day(s) × ₹{{ $json.body.data.summary.per_day_salary }})</td><td align=\"right\">−₹{{ $json.body.data.attendance_deduction }}</td></tr>\n<tr><td>Other deductions</td><td align=\"right\">−₹{{ $json.body.data.other_deductions }}</td></tr>\n<tr><td><b>Net pay</b></td><td align=\"right\"><b>₹{{ $json.body.data.net_salary }}</b></td></tr>\n</table>\n<p>Present {{ $json.body.data.summary.present }} · Half days {{ $json.body.data.summary.half_days }} · Absent {{ $json.body.data.summary.absent }} · Paid leave {{ $json.body.data.summary.paid_leave }} · Leave without pay {{ $json.body.data.summary.unpaid_leave }} · Late marks {{ $json.body.data.summary.late_marks }} · Early goings {{ $json.body.data.summary.early_goings }}</p>\n<p>— HR</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "6e0faa16-8ee2-4ba8-9544-ce80ff9e45d8",
+      "name": "Payslip to employee",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        800,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "Smart HR <hr@example.com>",
+        "toEmail": "hr@example.com",
+        "subject": "=Absentees on {{ $json.body.data.date }}: {{ $json.body.data.marked }}",
+        "emailFormat": "html",
+        "html": "=<p>These employees had no attendance on <b>{{ $json.body.data.date }}</b> and were marked Absent:</p>\n<p>{{ $json.body.data.absentees.map(e => e.employee_code + ' · ' + e.first_name + ' ' + e.last_name).join('<br>') }}</p>\n<p>If someone was present, import the biometric file or correct it in Smart HR → Attendance.</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "b84477e4-d37c-4e24-a46e-9b39d6c140a7",
+      "name": "Absentees to HR",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        800,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "Smart HR <hr@example.com>",
+        "toEmail": "hr@example.com",
+        "subject": "=Biometric attendance imported",
+        "emailFormat": "html",
+        "html": "=<p>Punches read: {{ $json.body.data.lines_read }} · new: {{ $json.body.data.new_punches }} · skipped lines: {{ $json.body.data.skipped_lines }}</p>\n<p>Days updated: {{ $json.body.data.days_updated }} · kept (manual or leave): {{ $json.body.data.days_kept }}</p>\n{{ $json.body.data.unknown_ids.length ? '<p><b>Unknown device IDs:</b> ' + $json.body.data.unknown_ids.join(', ') + '. Set these as Biometric device ID on the employee profile and import again.</p>' : '' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "167becf4-31aa-4062-ad8e-7c9f00178743",
+      "name": "Biometric import to HR",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        800,
+        540
+      ]
+    }
+  ],
+  "connections": {
+    "Smart HR events": {
+      "main": [
+        [
+          {
+            "node": "Route by event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by event": {
+      "main": [
+        [
+          {
+            "node": "Leave request to HR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Leave decision to employee",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Leave decision to employee",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Payroll drafts to HR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Payslip to employee",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Absentees to HR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Biometric import to HR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "tags": []
+}

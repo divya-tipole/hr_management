@@ -1,0 +1,96 @@
+{
+  "name": "Smart HR · Upload eSSL attendance log",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "basicAuth",
+        "formTitle": "Upload eSSL attendance log",
+        "formDescription": "Copy attlog.dat (or the CSV export) from the device pendrive and upload it here. Uploading the same file again is safe.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "attlog",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".dat,.txt,.csv",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6638b0f1-9071-489c-ae90-6d39137f6241",
+      "name": "Upload attlog form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst key = Object.keys(item.binary ?? {})[0];\nif (!key) throw new Error('No file was uploaded.');\nconst buffer = await this.helpers.getBinaryDataBuffer(0, key);\nreturn [{ json: { text: buffer.toString('utf8') } }];"
+      },
+      "id": "5a580878-d8db-4983-bbb2-06727dc43e39",
+      "name": "Read file text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://smart-hr.example.com/api/automation/attendance/biometric",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "text/plain",
+        "body": "={{ $json.text }}",
+        "options": {}
+      },
+      "id": "f496f908-5b1a-46c9-aa90-22c6bc312c17",
+      "name": "Import punches",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Upload attlog form": {
+      "main": [
+        [
+          {
+            "node": "Read file text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read file text": {
+      "main": [
+        [
+          {
+            "node": "Import punches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "tags": []
+}

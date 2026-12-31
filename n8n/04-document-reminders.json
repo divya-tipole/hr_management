@@ -1,0 +1,93 @@
+{
+  "name": "Smart HR · Missing document reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "4a170fec-c1b5-432e-be4b-702aa3067bfd",
+      "name": "Monday 10:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://smart-hr.example.com/api/automation/documents/missing",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "59bc0eaf-165b-4201-b901-0b5855481e8b",
+      "name": "Employees with missing documents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "Smart HR <hr@example.com>",
+        "toEmail": "={{ $json.personal_email || $json.email }}",
+        "subject": "Please submit your pending documents",
+        "emailFormat": "html",
+        "html": "=<p>Hi {{ $json.first_name }},</p>\n<p>HR still needs these documents from you (PDF, up to 5 MB each):</p>\n<ul>{{ $json.missing.map(type => '<li>' + type + '</li>').join('') }}</ul>\n<p>Please send them to HR as soon as possible.</p>\n<p>— HR</p>",
+        "options": {
+          "appendAttribution": false,
+          "ccEmail": "hr@example.com"
+        }
+      },
+      "id": "886f4ee3-7638-4c3f-bf88-be3724b2c9f8",
+      "name": "Remind employee",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Monday 10:00": {
+      "main": [
+        [
+          {
+            "node": "Employees with missing documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Employees with missing documents": {
+      "main": [
+        [
+          {
+            "node": "Remind employee",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "tags": []
+}

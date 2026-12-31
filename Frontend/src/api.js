@@ -1,14 +1,26 @@
-export async function api(path, { body, ...options } = {}) {
-  const init = { ...options };
-  if (body !== undefined) {
-    init.body = JSON.stringify(body);
-    init.headers = { 'Content-Type': 'application/json' };
-  }
+async function request(path, init) {
   const response = await fetch(`/api${path}`, init);
   const data = response.status === 204 ? undefined : await response.json().catch(() => undefined);
   if (!response.ok) throw new Error(data?.error ?? `Request failed (${response.status}).`);
   return data;
 }
+
+export function api(path, { body, ...options } = {}) {
+  const init = { ...options };
+  if (body !== undefined) {
+    init.body = JSON.stringify(body);
+    init.headers = { 'Content-Type': 'application/json' };
+  }
+  return request(path, init);
+}
+
+// Sends a file as the raw request body (PDF documents, biometric logs).
+export function upload(path, file, contentType) {
+  return request(path, { method: 'POST', headers: { 'Content-Type': contentType }, body: file });
+}
+
+export const documentUrl = (id) => `/api/documents/${id}/file`;
+export const maxPdfBytes = 5 * 1024 * 1024;
 
 export function localDate(date = new Date()) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
