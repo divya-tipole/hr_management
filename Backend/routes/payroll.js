@@ -1,18 +1,12 @@
 import express from 'express';
 import {
+  employeeSummary, generatePayroll, payrollBreakdown, payrollById, payrollSelect, savePayrollDraft,
+} from '../services.js';
+import {
   amount, found, HttpError, idParam, payMonth, queryValue, recordId, today,
 } from '../validation.js';
 
-const select = `SELECT p.id, p.employee_id, e.first_name, e.last_name, e.department, e.job_title,
-  to_char(p.pay_month, 'YYYY-MM') AS pay_month, p.basic_salary::float8 AS basic_salary,
-  p.allowances::float8 AS allowances, p.deductions::float8 AS deductions,
-  p.net_salary::float8 AS net_salary, p.status, to_char(p.paid_at, 'YYYY-MM-DD') AS paid_on
-  FROM smart_hr.payroll p JOIN smart_hr.employees e ON e.id = p.employee_id`;
-
-async function payrollById(db, id) {
-  const { rows } = await db.query(`${select} WHERE p.id = $1`, [id]);
-  return found(rows, 'Payroll record');
-}
+const month = (value) => payMonth(value ?? today().slice(0, 7)).slice(0, 7);
 
 async function rejectPaid(db, id) {
   const { rows } = await db.query('SELECT status FROM smart_hr.payroll WHERE id = $1', [id]);
@@ -20,49 +14,78 @@ async function rejectPaid(db, id) {
   throw new HttpError(409, 'Paid payroll records cannot be changed.');
 }
 
-export function payrollRoutes(db) {
+export function payrollRoutes(db, notify) {
   const router = express.Router();
   router.param('id', idParam('payroll ID'));
 
   router.get('/', async (req, res) => {
-    const month = payMonth(queryValue(req, 'month') ?? today().slice(0, 7));
     const { rows } = await db.query(
-      `${select} WHERE p.pay_month = $1 ORDER BY e.last_name, e.first_name, e.id`, [month],
+      `${payrollSelect} WHERE p.pay_month = $1 ORDER BY e.last_name, e.first_name, e.id`,
+      [`${month(queryValue(req, 'month'))}-01`],
     );
     res.json(rows);
+  });
+
+  // Live attendance-based calculation; paid records keep their frozen amounts and summary.
+  router.get('/breakdown', async (req, res) => {
+    const employee = await employeeSummary(db, recordId(queryValue(req, 'employee_id'), 'employee'));
+    const selected = month(queryValue(req, 'month'));
+    const { rows } = await db.query(
+      `${payrollSelect} WHERE p.employee_id = $1 AND p.pay_month = $2`, [employee.id, `${selected}-01`],
+    );
+    const record = rows[0] ?? null;
+    const live = await payrollBreakdown(db, employee, selected, record?.other_deductions ?? 0);
+    const frozen = record?.status === 'Paid';
+    res.json({
+      employee,
+      month: selected,
+      record,
+      days: live.days,
+      leaves: live.leaves,
+      summary: frozen ? record.summary : live.summary,
+      calculation: frozen
+        ? {
+          gross_salary: record.gross_salary,
+          per_day_salary: record.summary.per_day_salary,
+          attendance_deduction: record.attendance_deduction,
+          other_deductions: record.other_deductions,
+          net_salary: record.net_salary,
+        }
+        : live.calculation,
+      salary: frozen
+        ? { basic_salary: record.basic_salary, hra: record.hra, other_allowances: record.other_allowances }
+        : { basic_salary: employee.basic_salary, hra: employee.hra, other_allowances: employee.other_allowances },
+    });
+  });
+
+  router.post('/generate', async (req, res) => {
+    const result = await generatePayroll(db, month(req.body?.month));
+    notify('payroll.generated', result);
+    res.json(result);
   });
 
   router.put('/', async (req, res) => {
     const body = req.body ?? {};
     const employeeId = recordId(body.employee_id, 'employee');
-    const month = payMonth(body.pay_month);
-    const basic = amount(body.basic_salary, 'Basic salary');
-    const allowances = amount(body.allowances ?? 0, 'Allowances');
-    const deductions = amount(body.deductions ?? 0, 'Deductions');
-    if (basic + allowances - deductions < 0) {
-      throw new HttpError(400, 'Deductions cannot be more than basic salary plus allowances.');
-    }
-
-    const { rows } = await db.query(
-      `INSERT INTO smart_hr.payroll AS p (employee_id, pay_month, basic_salary, allowances, deductions)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (employee_id, pay_month) DO UPDATE
-       SET basic_salary = EXCLUDED.basic_salary, allowances = EXCLUDED.allowances,
-           deductions = EXCLUDED.deductions
-       WHERE p.status = 'Draft'
-       RETURNING id`, [employeeId, month, basic, allowances, deductions],
-    );
-    if (!rows.length) throw new HttpError(409, 'Paid payroll records cannot be changed.');
-    res.json(await payrollById(db, rows[0].id));
+    const other = body.other_deductions === undefined || body.other_deductions === ''
+      ? undefined
+      : amount(body.other_deductions, 'Other deductions');
+    res.json(await savePayrollDraft(db, employeeId, month(body.pay_month), other));
   });
 
   router.patch('/:id/pay', async (req, res) => {
+    const current = await payrollById(db, req.recordId);
+    if (current.status === 'Paid') throw new HttpError(409, 'Paid payroll records cannot be changed.');
+    // Refresh the draft so payment uses the latest attendance and salary.
+    await savePayrollDraft(db, current.employee_id, current.pay_month);
     const { rows } = await db.query(
       `UPDATE smart_hr.payroll SET status = 'Paid', paid_at = now()
        WHERE id = $1 AND status = 'Draft' RETURNING id`, [req.recordId],
     );
     if (!rows.length) await rejectPaid(db, req.recordId);
-    res.json(await payrollById(db, req.recordId));
+    const record = await payrollById(db, req.recordId);
+    notify('payroll.paid', record);
+    res.json(record);
   });
 
   router.delete('/:id', async (req, res) => {

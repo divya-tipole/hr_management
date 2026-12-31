@@ -14,6 +14,11 @@ const paths = {
   left: 'M15 6l-6 6 6 6',
   right: 'M9 6l6 6-6 6',
   arrow: 'M5 12h14M13 6l6 6-6 6',
+  file: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6',
+  upload: 'M12 16V4M7 9l5-5 5 5M5 20h14',
+  fingerprint: 'M12 11v3a8 8 0 0 1-2 5M8 8.5A4.5 4.5 0 0 1 16.5 11v2M5 12a7 7 0 0 1 12-5M15.5 16a12 12 0 0 1-1 4M19 12v1a15 15 0 0 1-.5 4',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  play: 'M7 5v14l11-7z',
 };
 
 export function Icon({ name }) {
@@ -70,20 +75,61 @@ export function StatCard({ icon, label, value, detail, tone = 'blue' }) {
 
 export const statusTone = {
   Present: 'green',
-  Remote: 'blue',
   'Half Day': 'amber',
   Absent: 'red',
-  'On Leave': 'purple',
+  Leave: 'purple',
+  Holiday: 'blue',
+  'Weekly Off': 'gray',
+  'Not Joined': 'gray',
+  Upcoming: 'gray',
+  'Not Marked': 'gray',
+  'Not marked': 'gray',
+  Late: 'amber',
+  'Early going': 'blue',
+  LWP: 'red',
   Pending: 'amber',
   Approved: 'green',
   Rejected: 'red',
   Draft: 'gray',
   Paid: 'green',
-  'Not marked': 'gray',
 };
 
-export function StatusBadge({ status }) {
-  return <span className={`badge tone-${statusTone[status] ?? 'gray'}`}>{status}</span>;
+export function StatusBadge({ status, label = status }) {
+  return <span className={`badge tone-${statusTone[status] ?? 'gray'}`}>{label}</span>;
+}
+
+/** Read-only modal for detail views (employee profile, monthly attendance, payroll breakdown). */
+export function DetailModal({ title, description, onClose, actions, children }) {
+  const dialog = useRef(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  return (
+    <dialog ref={dialog} className="wide" aria-labelledby="detail-title" onClose={onClose}>
+      <div className="modal-header">
+        <div>
+          <h2 id="detail-title">{title}</h2>
+          {description && <p>{description}</p>}
+        </div>
+        <button className="icon-button" type="button" aria-label="Close" onClick={() => dialog.current?.close()}>
+          <Icon name="x" />
+        </button>
+      </div>
+      <div className="modal-body">{children}</div>
+      <div className="modal-actions">
+        {actions}
+        <button className="button secondary" type="button" onClick={() => dialog.current?.close()}>Close</button>
+      </div>
+    </dialog>
+  );
+}
+
+export function DetailList({ items }) {
+  return (
+    <dl className="detail-list">
+      {items.map(([label, value]) => (
+        <div key={label}><dt>{label}</dt><dd>{value || value === 0 ? value : '—'}</dd></div>
+      ))}
+    </dl>
+  );
 }
 
 const avatarTones = ['blue', 'green', 'purple', 'amber', 'red'];
@@ -116,7 +162,7 @@ export function TableMessage({ colSpan, children }) {
   return <tr><td className="table-message" colSpan={colSpan}>{children}</td></tr>;
 }
 
-export function FormModal({ title, description, submitLabel, onClose, onSubmit, children }) {
+export function FormModal({ title, description, submitLabel, onClose, onSubmit, wide = false, children }) {
   const dialog = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -143,6 +189,7 @@ export function FormModal({ title, description, submitLabel, onClose, onSubmit, 
   return (
     <dialog
       ref={dialog}
+      className={wide ? 'wide' : undefined}
       aria-labelledby="modal-title"
       onCancel={(event) => { if (busy) event.preventDefault(); }}
       onClose={onClose}

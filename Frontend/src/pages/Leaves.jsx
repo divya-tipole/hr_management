@@ -1,33 +1,68 @@
 import { useState } from 'react';
 import { api, formatDate, fullName, localDate } from '../api.js';
+import { LeaveBalances } from '../components/register.jsx';
 import {
   ErrorPanel, FormModal, Icon, PageHeader, Person, StatusBadge, TableMessage, useLoader,
 } from '../components/ui.jsx';
 
-const leaveTypes = ['Casual', 'Sick', 'Earned', 'Unpaid'];
+const leaveTypes = [
+  { value: 'Casual', label: 'Casual leave (CL) · 5 days / year' },
+  { value: 'Medical', label: 'Medical leave (ML) · 18 days / year · no approval needed' },
+  { value: 'Paid', label: 'Paid leave (PL) · 5 days / year' },
+  { value: 'Maternity', label: 'Maternity leave · 6 months (182 days), female employees' },
+];
 const filters = ['Pending', 'Approved', 'Rejected', 'All'];
 
 function LeaveFields({ employees }) {
+  const [employeeId, setEmployeeId] = useState('');
+  const [type, setType] = useState('Casual');
   const [start, setStart] = useState(localDate);
+  const employee = employees.find(({ id }) => String(id) === employeeId);
+  const balances = useLoader(
+    () => (employeeId ? api(`/leaves/balances?employee_id=${employeeId}&year=${start.slice(0, 4)}`) : null),
+    [employeeId, start.slice(0, 4)],
+  );
+  const options = leaveTypes.filter(({ value }) => value !== 'Maternity' || !employee || employee.gender === 'Female');
+  const leaveType = options.some(({ value }) => value === type) ? type : 'Casual';
+  const selected = balances.data?.balances.find((balance) => balance.leave_type === leaveType);
+
   return (
     <div className="form-grid">
       <label className="span-2">
         <span>Employee</span>
-        <select name="employee_id" required defaultValue="">
+        <select name="employee_id" required value={employeeId} onChange={(event) => setEmployeeId(event.target.value)}>
           <option value="" disabled>Select an employee</option>
-          {employees.map((employee) => (
-            <option key={employee.id} value={employee.id}>{fullName(employee)} · {employee.department}</option>
+          {employees.map((person) => (
+            <option key={person.id} value={person.id}>{person.employee_code} · {fullName(person)} · {person.department}</option>
           ))}
         </select>
       </label>
+      {balances.data && (
+        <div className="span-2">
+          <LeaveBalances balances={balances.data.balances} />
+        </div>
+      )}
       <label className="span-2">
         <span>Leave type</span>
-        <select name="leave_type" defaultValue="Casual">
-          {leaveTypes.map((type) => <option key={type}>{type}</option>)}
+        <select
+          name="leave_type"
+          value={leaveType}
+          onChange={(event) => setType(event.target.value)}
+        >
+          {options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
-      <label><span>From</span><input type="date" name="start_date" value={start} onChange={(event) => setStart(event.target.value)} required /></label>
+      <label><span>From</span><input type="date" name="start_date" value={start} onChange={(event) => setStart(event.target.value || localDate())} required /></label>
       <label><span>To</span><input type="date" name="end_date" defaultValue={start} min={start} required /></label>
+      {selected && selected.remaining === 0 && (
+        <p className="form-warning span-2">No {leaveType.toLowerCase()} leave left this year. Approved days will be leave without pay (salary cut).</p>
+      )}
+      {selected && selected.remaining > 0 && (
+        <p className="hint span-2">
+          {selected.remaining} {selected.unit} left. Days beyond the balance become leave without pay.
+          {leaveType === 'Medical' && ' Medical leave is approved automatically.'}
+        </p>
+      )}
       <label className="span-2">
         <span>Reason</span>
         <textarea name="reason" rows={3} maxLength={500} required placeholder="Briefly describe the reason for leave" />
@@ -48,24 +83,27 @@ export default function Leaves({ notify }) {
   const shown = filter === 'All' ? all : all.filter((leave) => leave.status === filter);
 
   async function submitRequest(values) {
-    await api('/leaves', { method: 'POST', body: values });
+    const leave = await api('/leaves', { method: 'POST', body: values });
     setRequesting(false);
-    setFilter('Pending');
-    notify('Leave request submitted.');
+    setFilter(leave.status);
+    notify(leave.status === 'Approved'
+      ? `Medical leave recorded and approved automatically (${leave.paid_days} paid${leave.lwp_days ? `, ${leave.lwp_days} without pay` : ''}).`
+      : 'Leave request submitted for approval.');
     await leaves.reload();
   }
 
   async function decide(values) {
     const { leave, status } = decision;
-    await api(`/leaves/${leave.id}/decision`, { method: 'PATCH', body: { status, comment: values.comment } });
+    const saved = await api(`/leaves/${leave.id}/decision`, { method: 'PATCH', body: { status, comment: values.comment } });
     setDecision(null);
-    notify(`Leave ${status.toLowerCase()} for ${fullName(leave)}.`);
+    const lwp = status === 'Approved' && saved.lwp_days ? ` ${saved.lwp_days} day(s) are without pay.` : '';
+    notify(`Leave ${status.toLowerCase()} for ${fullName(leave)}.${lwp}`);
     await leaves.reload();
   }
 
   return (
     <>
-      <PageHeader eyebrow="Time off" title="Leave management" description="Submit leave requests and approve or reject them.">
+      <PageHeader eyebrow="Time off" title="Leave management" description="CL 5 · ML 18 (no approval) · PL 5 per calendar year · Maternity 6 months. Leave beyond the balance is without pay.">
         <button className="button primary" type="button" disabled={!people.data} onClick={() => setRequesting(true)}>
           <Icon name="plus" />Request leave
         </button>
@@ -99,8 +137,14 @@ export default function Leaves({ notify }) {
             <tbody>
               {shown.map((leave) => (
                 <tr key={leave.id}>
-                  <td><Person person={{ ...leave, id: leave.employee_id }} detail={leave.department} /></td>
-                  <td><span className="tag">{leave.leave_type}</span><small className="cell-note">{leave.days} {leave.days === 1 ? 'day' : 'days'}</small></td>
+                  <td><Person person={{ ...leave, id: leave.employee_id }} detail={`${leave.employee_code} · ${leave.department}`} /></td>
+                  <td>
+                    <span className="tag">{leave.leave_type}</span>
+                    <small className="cell-note">
+                      {leave.days} {leave.days === 1 ? 'day' : 'days'}
+                      {leave.status === 'Approved' && ` · ${leave.paid_days} paid${leave.lwp_days ? `, ${leave.lwp_days} LWP` : ''}`}
+                    </small>
+                  </td>
                   <td className="nowrap">{formatDate(leave.start_date)}{leave.end_date !== leave.start_date && <> – {formatDate(leave.end_date)}</>}</td>
                   <td className="reason">{leave.reason}</td>
                   <td>
@@ -133,7 +177,7 @@ export default function Leaves({ notify }) {
       {requesting && (
         <FormModal
           title="Request leave"
-          description="Approved leave is automatically added to attendance."
+          description="Approved leave is added to attendance. Weekly offs and holidays are not counted (except maternity)."
           submitLabel="Submit request"
           onClose={() => setRequesting(false)}
           onSubmit={submitRequest}

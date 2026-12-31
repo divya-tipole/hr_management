@@ -9,7 +9,10 @@ function fail(message) {
   throw new HttpError(400, message);
 }
 
-export const today = () => new Date().toISOString().slice(0, 10);
+// Local server date (set TZ=Asia/Kolkata in production) so "today" matches the office day.
+export function today(now = new Date()) {
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
 
 export function found(rows, label) {
   if (!rows.length) throw new HttpError(404, `${label} not found.`);
@@ -81,6 +84,29 @@ export function amount(value, label) {
     fail(`${label} must be between 0 and 99,999,999.99.`);
   }
   return Math.round(number * 100) / 100;
+}
+
+export function optionalDate(value, label) {
+  return value == null || value === '' ? null : isoDate(value, label);
+}
+
+export function optionalChoice(value, label, options) {
+  return value == null || value === '' ? null : choice(value, label, options);
+}
+
+// Optional value that must match a pattern after removing spaces (and dashes when strip is set).
+export function optionalCode(value, label, pattern, { upper = false, strip = /\s/g } = {}) {
+  const text = optionalText(value, label, 40);
+  if (text === null) return null;
+  const cleaned = upper ? text.replace(strip, '').toUpperCase() : text.replace(strip, '');
+  if (!pattern.test(cleaned)) fail(`Enter a valid ${label}.`);
+  return cleaned;
+}
+
+export function optionalEmail(value, label) {
+  const text = optionalText(value, label, 254);
+  if (text !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) fail(`Enter a valid ${label.toLowerCase()}.`);
+  return text?.toLowerCase() ?? null;
 }
 
 export function queryValue(req, name) {

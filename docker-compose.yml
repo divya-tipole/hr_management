@@ -5,6 +5,7 @@ services:
       POSTGRES_DB: smart_hr
       POSTGRES_USER: smart_hr
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: Asia/Kolkata
     volumes:
       - hr-data:/var/lib/postgresql/data
       - ./Backend/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -25,6 +26,10 @@ services:
       DB_NAME: smart_hr
       DB_USER: smart_hr
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: Asia/Kolkata
+      AUTOMATION_API_KEY: ${AUTOMATION_API_KEY:-}
+      N8N_WEBHOOK_URL: ${N8N_WEBHOOK_URL:-}
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-}
     ports:
       - "127.0.0.1:5000:5000"
     depends_on:

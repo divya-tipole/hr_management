@@ -4,7 +4,7 @@ import {
   ErrorPanel, Icon, PageHeader, Person, StatCard, statusTone, useLoader,
 } from '../components/ui.jsx';
 
-const attendanceStatuses = ['Present', 'Remote', 'Half Day', 'Absent', 'On Leave'];
+const attendanceStatuses = ['Present', 'Half Day', 'Absent', 'Leave'];
 
 function greeting() {
   const hour = new Date().getHours();
@@ -38,7 +38,7 @@ export default function Dashboard() {
     );
   }
 
-  const working = ['Present', 'Remote', 'Half Day'].reduce((sum, key) => sum + (data.attendance[key] ?? 0), 0);
+  const working = ['Present', 'Half Day'].reduce((sum, key) => sum + (data.attendance[key] ?? 0), 0);
   const marked = Object.values(data.attendance).reduce((sum, count) => sum + count, 0);
   const segments = [
     ...attendanceStatuses.map((label) => ({ label, count: data.attendance[label] ?? 0 })),
@@ -52,8 +52,19 @@ export default function Dashboard() {
       {header}
       {error && <ErrorPanel message={error} onRetry={reload} />}
       <section className="stat-grid" aria-label="Key metrics">
-        <StatCard icon="users" label="Total employees" value={data.employees} detail={`${data.departments} departments`} />
-        <StatCard icon="clock" tone="green" label="Working today" value={`${working} / ${data.employees}`} detail={`${rate}% attendance`} />
+        <StatCard
+          icon="users"
+          label="Total employees"
+          value={data.employees}
+          detail={`${data.departments} departments · ${data.documents.employees_missing} with missing documents`}
+        />
+        <StatCard
+          icon="clock"
+          tone="green"
+          label="Working today"
+          value={`${working} / ${data.employees}`}
+          detail={`${rate}% · ${data.late_marks} late · ${data.early_goings} early going`}
+        />
         <StatCard icon="calendar" tone="amber" label="Pending leave" value={data.leave.pending} detail={`${data.leave.on_leave} on leave today`} />
         <StatCard
           icon="wallet"
