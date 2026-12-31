@@ -51,8 +51,8 @@ export function PageHeader({ eyebrow, title, description, children }) {
   return (
     <header className="page-header">
       <div>
-        <h1>{title}</h1>
         <p className="eyebrow">{eyebrow}</p>
+        <h1>{title}</h1>
         {description && <p className="subtitle">{description}</p>}
       </div>
       {children && <div className="header-actions">{children}</div>}
